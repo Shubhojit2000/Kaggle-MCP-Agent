@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "kaggle": {
+      "type": "local",
+      "command": [
+        "C:\\Users\\YOUR_USER\\AppData\\Roaming\\Python\\Python312\\Scripts\\kaggle-mcp-server.exe"
+      ],
+      "environment": {
+        "KAGGLE_API_TOKEN": "KGAT_replace_me_with_your_real_token",
+        "KAGGLE_USERNAME": "your_kaggle_username"
+      },
+      "enabled": true
+    }
+  }
+}

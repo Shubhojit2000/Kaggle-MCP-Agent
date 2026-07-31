@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kaggle-mcp-agent"
+version = "0.1.0"
+description = "Drive Kaggle notebooks end-to-end via a local stdio MCP server (no OAuth)."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Shubhojit2000" }]
+requires-python = ">=3.10"
+keywords = ["kaggle", "mcp", "notebook", "agent", "model-context-protocol", "opencode"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+    "Intended Audience :: Developers",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "kagglesdk>=0.1.30",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4,<9"]
+
+[project.urls]
+Homepage = "https://github.com/Shubhojit2000/Kaggle-MCP-Agent"
+Repository = "https://github.com/Shubhojit2000/Kaggle-MCP-Agent"
+Issues = "https://github.com/Shubhojit2000/Kaggle-MCP-Agent/issues"
+
+[project.scripts]
+kaggle-mcp-run = "kaggle_mcp_agent.run:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra -q"
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]

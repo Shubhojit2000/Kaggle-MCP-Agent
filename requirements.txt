@@ -1,0 +1,6 @@
+# Runtime dependencies for Kaggle-MCP-Agent v0.1.
+# The local stdio MCP and notebook parsing path needs kagglesdk for
+# save_notebook_version() (the workaround for the community MCP server's
+# kernel_push slug bug). python-dotenv makes .env loading easy.
+kagglesdk>=0.1.30
+python-dotenv>=1.0

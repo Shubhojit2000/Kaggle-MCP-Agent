@@ -1,0 +1,16 @@
+# Default: treat as text with LF on checkin. Git converts to OS-native on checkout.
+* text=auto eol=lf
+
+# Python + config files always use LF
+*.py   text eol=lf
+*.ipynb text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.txt  text eol=lf
+*.md   text eol=lf
+
+# Binary files
+*.png  binary
+*.jpg  binary
+*.pdf  binary
+*.zip  binary

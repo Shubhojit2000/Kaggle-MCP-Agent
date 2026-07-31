@@ -1,0 +1,12 @@
+[
+  {
+    "op": "replace_code_cell",
+    "index": 0,
+    "source": "# ==========================\n# Paste your HF token here\n# ==========================\nHF_TOKEN = \"hf_replace_me\"\n\nprint(1)"
+  },
+  {
+    "op": "insert_code_cell",
+    "index": 1,
+    "source": "print(2)"
+  }
+]

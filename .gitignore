@@ -1,0 +1,32 @@
+# Secrets - never commit these
+.env
+*.token
+KAGGLETOKEN.txt
+opencode.json
+# (opencode.example.json IS committed; see examples/)
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+build/
+dist/
+
+# Agent outputs
+outputs/
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local scratch
+.opencode/
+SESSION-SUMMARY.txt
+KAGGLEMCP.txt
+MCP-OPENCODE.txt
