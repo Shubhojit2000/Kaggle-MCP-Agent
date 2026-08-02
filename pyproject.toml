@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kaggle-mcp-agent"
-version = "0.1.0"
-description = "Drive Kaggle notebooks end-to-end via a local stdio MCP server (no OAuth)."
+version = "1.0.0"
+description = "Drive Kaggle notebooks end-to-end via a local stdio MCP server (no OAuth): attach datasets, toggle GPU T4/P100 + internet, push new versions."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Shubhojit2000" }]

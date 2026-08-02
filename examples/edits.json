@@ -2,11 +2,11 @@
   {
     "op": "replace_code_cell",
     "index": 0,
-    "source": "# ==========================\n# Paste your HF token here\n# ==========================\nHF_TOKEN = \"hf_replace_me\"\n\nprint(1)"
+    "source": "# Example: replace cell 0 with a marker print.\nprint('v1.0 edit example: cell 0 replaced')"
   },
   {
     "op": "insert_code_cell",
     "index": 1,
-    "source": "print(2)"
+    "source": "print('v1.0 edit example: new cell inserted after cell 0')"
   }
 ]

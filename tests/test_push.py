@@ -31,13 +31,17 @@ def _load_push_module(monkeypatch):
             self.language = None
             self.kernel_type = None
             self.is_private = None
+            self.dataset_data_sources = []
+            self.model_data_sources = []
+            self.competition_data_sources = []
+            self.enable_internet = None
+            self.enable_gpu = None
+            self.enable_tpu = None
+            self.machine_shape = None
 
-        def to_dict(self):  # noqa: D401
-            return {
-                "slug": self.slug, "new_title": self.new_title, "text": self.text,
-                "language": self.language, "kernel_type": self.kernel_type,
-                "is_private": self.is_private,
-            }
+        def __setattr__(self, name, value):
+            # mimic the real kagglesdk attribute setters (no-op; just allow).
+            object.__setattr__(self, name, value)
 
     class _ApiClient:
         def __init__(self):
@@ -59,8 +63,11 @@ def _load_push_module(monkeypatch):
             self.kernels_api_client = _ApiClient()
 
     class FakeKaggleClient:
+        _last_client = None
+
         def __init__(self):
             self.kernels = _Kernels()
+            FakeKaggleClient._last_client = self
 
         def close(self):
             pass
@@ -123,3 +130,51 @@ def test_save_notebook_version_requires_token(monkeypatch):
             slug="owner/mynotebook", title="Mynotebook", text="{}",
         )
     assert "KAGGLE_API_TOKEN" in str(exc_info.value)
+
+
+def _last_request():
+    import kagglesdk as fake_pkg
+    return fake_pkg.KaggleClient._last_client.kernels.kernels_api_client.last_request
+
+
+def test_save_notebook_version_attaches_datasets_gpu_internet(monkeypatch):
+    """v1.0: dataset_data_sources / machine_shape / enable_internet reach the
+    request object (and CPU clears the accelerator)."""
+    push = _load_push_module(monkeypatch)
+    monkeypatch.setenv("KAGGLE_API_TOKEN", "KGAT_test_token")
+    monkeypatch.setenv("KAGGLE_USERNAME", "owner")
+
+    push.save_notebook_version(
+        slug="owner/nb", title="Nb", text="{}",
+        dataset_data_sources=["owner/googlewaxal", "owner/waxalasr"],
+        enable_internet=True,
+        machine_shape=push.MACHINE_SHAPES.GPU_T4,
+    )
+    req = _last_request()
+    assert req.dataset_data_sources == ["owner/googlewaxal", "owner/waxalasr"]
+    assert req.enable_internet is True
+    assert req.machine_shape == "NvidiaTeslaT4"
+    assert req.enable_gpu is True  # derived from machine_shape
+
+
+def test_save_notebook_version_cpu_clears_gpu(monkeypatch):
+    push = _load_push_module(monkeypatch)
+    monkeypatch.setenv("KAGGLE_API_TOKEN", "KGAT_test_token")
+    monkeypatch.setenv("KAGGLE_USERNAME", "owner")
+
+    push.save_notebook_version(
+        slug="owner/nb", title="Nb", text="{}",
+        machine_shape=push.MACHINE_SHAPES.NONE,
+    )
+    req = _last_request()
+    assert req.machine_shape == ""
+    assert req.enable_gpu is False  # CPU -> gpu off
+
+
+def test_mount_wait_cell_source_polls_path(monkeypatch):
+    push = _load_push_module(monkeypatch)
+    cell = push.mount_wait_cell_source("/kaggle/input/datasets/owner/ds/f.parquet",
+                                        seconds=300, poll=5, label="asr")
+    assert "os.path.exists('/kaggle/input/datasets/owner/ds/f.parquet')" in cell
+    assert "time.sleep(5)" in cell
+    assert "'asr'" in cell

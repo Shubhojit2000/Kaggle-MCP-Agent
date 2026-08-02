@@ -35,7 +35,7 @@ from .notebook_utils import (
     insert_code_cell,
     count_code_cells,
 )
-from .push import save_notebook_version
+from .push import save_notebook_version, MACHINE_SHAPES
 
 logger = logging.getLogger("kaggle_mcp_agent.cli")
 
@@ -160,6 +160,11 @@ def cmd_full(args: argparse.Namespace) -> int:
         language=nb.language or "python",
         kernel_type=nb.kernel_type or "notebook",
         is_private=not args.public,
+        dataset_data_sources=args.dataset,
+        model_data_sources=args.model,
+        competition_data_sources=args.competition,
+        enable_internet=args.internet,
+        machine_shape=args.gpu,
     )
     print(json.dumps(save_res, indent=2, default=str))
     version_number = save_res.get("versionNumber") or save_res.get("version_number")
@@ -232,12 +237,27 @@ def _build_parser() -> argparse.ArgumentParser:
                     help="Override notebook title on save (default: keep existing).")
     sp.add_argument("--public", action="store_true",
                     help="Make the saved notebook public (default: private).")
+    sp.add_argument("--dataset",action="append", metavar="OWNER/DATASET-SLUG", default=None,
+                    help="Attach a dataset (always mounts LATEST version; can repeat).")
+    sp.add_argument("--model", action="append", metavar="OWNER/MODEL/.../VERSION", default=None,
+                    help="Attach a model source (supports a /{version} suffix; can repeat).")
+    sp.add_argument("--competition", action="append", metavar="COMPETITION-SLUG", default=None,
+                    help="Attach a competition source (can repeat).")
+    sp.add_argument("--internet", dest="internet", action="store_true", default=None,
+                    help="Enable outbound internet for the run.")
+    sp.add_argument("--no-internet", dest="internet", action="store_false",
+                    help="Disable internet for the run.")
+    sp.add_argument("--gpu", metavar="SHAPE", default=None,
+                    help=("Accelerator machine_shape. Use one of "
+                          f"{sorted(v for v in vars(MACHINE_SHAPES).values() if not v.startswith('_'))} "
+                          "or omit for CPU. 'NvidiaTeslaT4' -> Tesla T4; "
+                          "'NvidiaTeslaP100' is normalised to generic 'Gpu'."))
     sp.add_argument("--dry-run", action="store_true",
                     help="Apply edits locally but do NOT save or run.")
     sp.add_argument("--poll-interval", type=float, default=15.0, metavar="SEC",
-                    help="Seconds between status polls (default: 15).")
+                    help="Seconds between status polls (default 15).")
     sp.add_argument("--max-attempts", type=int, default=60, metavar="N",
-                    help="Maximum number of polls before giving up (default: 60).")
+                    help="Maximum number of polls before giving up (default 60).")
     sp.add_argument("-v", "--verbose", action="count", default=0,
                     help="Increase logging verbosity. -v=INFO, -vv=DEBUG.")
     sp.set_defaults(func=cmd_full)

@@ -1,16 +1,19 @@
 # Kaggle-MCP-Agent
 
-> **v0.1** — Drive Kaggle notebooks end-to-end from an AI agent (or your CLI)
+> **v1.0** — Drive Kaggle notebooks end-to-end from an AI agent (or your CLI)
 > through a **local stdio MCP (Model Context Protocol) server**. No Kaggle
 > OAuth dance required — just a `KGAT_...` API token from your Kaggle settings.
 
 ```
 open  ->  edit  ->  save (v2)  ->  run  ->  monitor  ->  fetch logs  ->  summarise
+                                          + attach datasets, toggle GPU T4, internet
 ```
 
-This is the **basic version**. Later we'll add GPU / TPU / internet-enabled
-runs and richer run summarisation. Multi-agent orchestration (a separate
-"Kaggle Grandmaster Agent" repo) comes later.
+**v1.0** adds first-class **dataset attachment**, **GPU (T4 / P100) via
+`machine_shape`**, and **internet toggle**, plus a defensive mount-wait cell
+helper for large dataset mounts. All verified live against a private notebook
+(`shubhojitnaskar/mcpnotebook`, pushed through v1 -> v32). Multi-agent
+orchestration (a separate "Kaggle Grandmaster Agent" repo) comes later.
 
 ---
 
@@ -29,19 +32,28 @@ process** instead. The same static `KGAT_...` token you generate at
 Kaggle's private REST API on your behalf — no OAuth needed. This is free,
 scriptable, and works on Windows / macOS / Linux.
 
-### What v0.1 can do today
+### What v1.0 can do today
 
 - ✅ Read a private notebook's source (`kernel_pull`)
 - ✅ Edit code cells (replace / insert / text-replace) and serialise back to `.ipynb` JSON
 - ✅ **Update an existing notebook** as a new version (`v1` -> `v2` -> ...) — via a
   small `kagglesdk`-direct helper that works around the community MCP server's
   `kernel_push` slug bug (see below)
+- ✅ **Attach one or more datasets** (`dataset_data_sources=["owner/dataset-slug",
+  ...]`) — multiple datasets in one push, verified up to a 12GB ASR parquet set
+- ✅ **Toggle GPU** via `machine_shape` (`NvidiaTeslaT4` -> Tesla T4;
+  `NvidiaTeslaP100` -> normalised to generic `Gpu`, scheduler picks the device);
+  CPU when empty. `enable_gpu` is deprecated, kept for compatibility.
+- ✅ **Toggle internet** (`enable_internet=True|False`) — verified both directions
+  with a live `urllib` reach probe
+- ✅ `mount_wait_cell_source()` — a defensive first cell that polls
+  `os.path.exists()` so large dataset mounts don't race the kernel start
 - ✅ Poll the run to `COMPLETE` / `ERROR` (`kernel_session_status`)
 - ✅ Fetch run output files (`kernel_session_output`)
 - ✅ Run end-to-end from the CLI (`python -m kaggle_mcp_agent.run full ...`) OR
   natively from an **opencode** AI agent session (all `kaggle_*` tools auto-loaded)
 
-### Known limitations (v0.1)
+### Known limitations (v1.0)
 
 - **The community MCP `kernel_push` tool does not send the `slug` field** when
   saving a notebook. As a result, calling it to **update** an existing
@@ -49,11 +61,36 @@ scriptable, and works on Windows / macOS / Linux.
   with a duplicate title). `Kaggle-MCP-Agent` ships a `kagglesdk`-direct
   `save_notebook_version()` helper that sets `req.slug`, cleanly creating a new
   version instead. This is a real upstream bug worth fixing in
-  `kaggle-mcp-server`.
-- Only notebook (`ipynj`) kernels are exercised end-to-end in v0.1; script
+  `kaggle-mcp-server` (still present in 0.2.0 as of this release).
+- **Dataset version pinning is NOT supported by the Save API.**
+  `dataset_data_sources` accepts only the bare slug `owner/dataset-slug`; any
+  version suffix (`/v2`, `/versions/2`, `@2`, `/2`) is silently stripped and the
+  notebook always mounts the **LATEST** version. A manual UI pin of a specific
+  version does **not** survive a Save API re-push that re-specifies the dataset
+  (and omitting the dataset field DETACHES it, so you must re-specify on every
+  save). Only `model_data_sources` supports a `/{version-number}` suffix.
+  Workaround: keep a single version of the dataset you depend on, or copy the
+  pinned version into a private "snapshot" dataset.
+- **GPU `machine_shape` is partly advisory.** Only `NvidiaTeslaT4` round-trips
+  exactly (`machineShape` -> `NvidiaTeslaT4`, runs on a Tesla T4). The other
+  GPU values (`NvidiaTeslaP100`, and bare strings like `gpu_t4x2`) are
+  normalised by Kaggle to the generic `Gpu`, and the physical device (T4 vs
+  P100) is chosen by the scheduler. If you need a guaranteed T4, use
+  `MACHINE_SHAPES.GPU_T4`.
+- **Cell outputs / error tracebacks are not retrievable via API** for batch
+  runs. `kernel_session_output` returns an empty ZIP for print-only notebooks
+  (print output goes to cell outputs, not the output-file ZIP). To see an
+  error traceback you must open the version on the Kaggle website, OR write
+  your diagnostics to `/kaggle/working/<file>` and download that file.
+- **No Kaggle Secrets or pip Dependency Manager via the Save API.**
+  `ApiSaveKernelRequest` has no field for either. Secrets are a Notebook
+  Editor UI feature (Add-ons -> Secrets); the pip Dependency Manager is an
+  editor + Package-export feature that writes a `.sh` script run pre-Save.
+  Workarounds: set secrets as env vars in code, or run `!pip install <pkg>` as
+  the first cell (requires internet ON, unless the package is cached on the
+  Docker image).
+- Only notebook (`ipynb`) kernels are exercised end-to-end in v1.0; script
   kernels parse correctly but the save path is untested.
-- GPU / TPU / internet-enabled saves are not yet first-class CLI flags
-  (`kagglesdk` supports them; we'll add them in v0.2).
 - No multi-agent orchestration, memory, or experiment tracking — by design.
 
 ---
@@ -115,6 +152,25 @@ python -m kaggle_mcp_agent.run status shubhojitnaskar/mcpnotebook
 
 # Full workflow: read -> apply edits -> save as v2 -> monitor -> fetch logs:
 python -m kaggle_mcp_agent.run full shubhojitnaskar/mcpnotebook --edits examples/edits.json
+
+# v1.0: full workflow WITH a dataset attached, GPU T4, and internet ON:
+python -m kaggle_mcp_agent.run full shubhojitnaskar/mcpnotebook \
+    --dataset shubhojitnaskar/googlewaxal \
+    --dataset shubhojitnaskar/waxalasr \
+    --gpu NvidiaTeslaT4 --internet
+
+# v1.0: programmatic equivalent (see examples/attach_dataset_gpu.py):
+#   from kaggle_mcp_agent import save_notebook_version, MACHINE_SHAPES, mount_wait_cell_source
+#   save_notebook_version(
+#       slug="shubhojitnaskar/mcpnotebook", title="MCPNOTEBOOK", text=ipynb_json,
+#       dataset_data_sources=["shubhojitnaskar/googlewaxal", "shubhojitnaskar/waxalasr"],
+#       enable_internet=True, machine_shape=MACHINE_SHAPES.GPU_T4,
+#   )
+# Defensive first cell for a 12GB mount that races the kernel start:
+#   cell0 = mount_wait_cell_source(
+#       "/kaggle/input/datasets/owner/waxalasr/.../lug-train-00000.parquet",
+#       seconds=300, poll=5, label="asr",
+#   )
 ```
 
 #### Edits JSON format
@@ -174,6 +230,7 @@ Kaggle-MCP-Agent/
 │   └── test_push.py         # save_notebook_version sets slug (offline, faked kagglesdk)
 ├── examples/
 │   ├── edits.json          # sample edits file
+│   ├── attach_dataset_gpu.py  # v1.0: dataset + GPU T4 + internet push recipe
 │   └── opencode.example.json  # opencode.json template (no secrets)
 ├── docs/
 │   └── AUTH.md             # full auth history (what works, what doesn't)
@@ -222,11 +279,15 @@ For the most impactful contribution, the project would benefit from:
 
 1. **Upstream-fix the `kernel_push` slug bug** in the community
    `kaggle-mcp-server` so the MCP tool itself supports pushing new versions of
-   existing notebooks (then we can retire `push.save_notebook_version`).
-2. **GPU / TPU / internet flags** on `save_notebook_version` (the `kagglesdk`
-   request object supports them — we just need to expose them as CLI flags).
+   existing notebooks (still present in 0.2.0; then we can retire
+   `push.save_notebook_version`).
+2. **Find a Save-API path for dataset version pinning** (currently impossible:
+   bare slugs only, always floats to latest). If a kagglesdk upgrade exposes a
+   versioned dataset ref, plumb it through `dataset_data_sources`.
 3. **First-class `script` kernel support** in the full workflow (currently
    untested end-to-end).
+4. **Output/traceback retrieval** for batch runs (write diagnostics to
+   `/kaggle/working/` and add a helper to parse them from the output ZIP).
 
 Run tests before submitting:
 

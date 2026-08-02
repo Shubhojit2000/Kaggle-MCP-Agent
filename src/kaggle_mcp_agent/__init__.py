@@ -15,13 +15,17 @@ Submodules:
 """
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
 
 from . import notebook_utils, tools, push  # noqa: F401
+from .push import MACHINE_SHAPES, save_notebook_version, mount_wait_cell_source  # noqa: F401
 
 __all__ = [
     "tools",
     "push",
     "notebook_utils",
+    "MACHINE_SHAPES",
+    "save_notebook_version",
+    "mount_wait_cell_source",
     "__version__",
 ]
